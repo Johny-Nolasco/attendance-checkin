@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Attendance Check-In</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #0066cc; color: #fff; margin: 0; padding: 24px; display: flex; justify-content: center; }
+    .card { background: #fff; color: #111; border-radius: 12px; padding: 24px; width: 100%; max-width: 360px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); }
+    h1 { margin: 0 0 16px; font-size: 20px; text-align: center; }
+    label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 4px; }
+    input { width: 100%; box-sizing: border-box; padding: 10px; font-size: 16px; border: 1px solid #ccc; border-radius: 8px; }
+    button { width: 100%; margin-top: 18px; padding: 12px; font-size: 16px; font-weight: 600; background: #0066cc; color: #fff; border: 0; border-radius: 8px; cursor: pointer; }
+    button:disabled { opacity: 0.6; }
+    .msg { margin-top: 14px; font-size: 14px; text-align: center; font-weight: 600; }
+    .ok { color: #00823c; }
+    .err { color: #be2828; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Attendance Check-In</h1>
+    <form id="form">
+      <label for="username">Username</label>
+      <input id="username" autocomplete="username" required />
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required />
+      <label for="code">6-digit Authenticator Code</label>
+      <input id="code" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="123456" required />
+      <button id="btn" type="submit">Check In</button>
+    </form>
+    <div id="status" class="msg"></div>
+  </div>
+  <script>
+    const FUNCTION_URL = "https://YOUR_PROJECT_REF.supabase.co/functions/v1/checkin";
+    const token = new URLSearchParams(location.search).get("t") || "";
+    const statusEl = document.getElementById("status");
+    const btn = document.getElementById("btn");
+
+    if (!token) {
+      statusEl.textContent = "Missing check-in token. Please scan the QR code again.";
+      statusEl.className = "msg err";
+      btn.disabled = true;
+    }
+
+    document.getElementById("form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      btn.disabled = true;
+      statusEl.textContent = "Verifying...";
+      statusEl.className = "msg";
+      try {
+        const res = await fetch(FUNCTION_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            token,
+            username: document.getElementById("username").value,
+            password: document.getElementById("password").value,
+            code: document.getElementById("code").value
+          })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          statusEl.textContent = data.message;
+          statusEl.className = "msg ok";
+          document.getElementById("form").reset();
+        } else {
+          statusEl.textContent = data.error || "Check-in failed.";
+          statusEl.className = "msg err";
+        }
+      } catch {
+        statusEl.textContent = "Network error. Check your connection.";
+        statusEl.className = "msg err";
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
